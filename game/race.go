@@ -2,7 +2,6 @@ package game
 
 import (
 	"fmt"
-	"math/rand"
 	"time"
 )
 
@@ -25,9 +24,9 @@ func (r *Race) aiMove(p Phase) *Move {
 		}
 	}
 	if len(ok) == 0 {
-		return all[0] // no debería pasar si hay un movimiento de coste 0
+		return all[0]
 	}
-	return ok[rand.Intn(len(ok))]
+	return r.ai().Pick(ok)
 }
 
 // animateGap mueve los coches suavemente de un gap a otro

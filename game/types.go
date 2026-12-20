@@ -150,5 +150,6 @@ type Race struct {
 	Gap     float64
 	Player  *CarState
 	Rival   *CarState
+	RivalAI *AIProfile
 	Log     []string
 }

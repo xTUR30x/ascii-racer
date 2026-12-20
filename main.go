@@ -13,9 +13,10 @@ func main() {
 	defer fmt.Print(game.AltScreenOff)
 
 	race := &game.Race{
-		Track:  data.Track,
-		Player: game.NewCarState(data.Viper, game.Left),
-		Rival:  game.NewCarState(data.NissanR32, game.Right),
+		Track:   data.Track,
+		Player:  game.NewCarState(data.Viper, game.Left),
+		Rival:   game.NewCarState(data.NissanR32, game.Right),
+		RivalAI: game.AIOffensive,
 	}
 
 	race.RunRace()
