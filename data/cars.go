@@ -4,8 +4,10 @@ import "ascii-racer/game"
 
 var Viper = &game.Car{
 	Name:         "Viper",
+	DriveTrain:   game.RWD,
 	Style:        game.Offensive,
-	Speed:        1.05,
+	Speed:        250,
+	Weight:       1250,
 	Stats:        game.CarStats{Offensive: 1.2, Defensive: 1.0, Technical: 0.9},
 	MaxResources: game.Resources{Tires: 100, Brakes: 100},
 	Art: []string{
@@ -13,13 +15,15 @@ var Viper = &game.Car{
 		` _/_|_|_\__ `,
 		`'-(_)--(_)-'`,
 	},
-	Moveset: standardMoveset(),
+	Moveset: BalancedSet,
 }
 
 var NissanR32 = &game.Car{
 	Name:         "Nissan R32",
+	DriveTrain:   game.AWD,
 	Style:        game.Technical,
-	Speed:        1.00,
+	Speed:        253,
+	Weight:       1300,
 	Stats:        game.CarStats{Offensive: 0.9, Defensive: 1.1, Technical: 1.2},
 	MaxResources: game.Resources{Tires: 110, Brakes: 90},
 	Art: []string{
@@ -27,7 +31,7 @@ var NissanR32 = &game.Car{
 		` __/_|_\___ `,
 		`'-(_)--(_)-'`,
 	},
-	Moveset: standardMoveset(),
+	Moveset: AggressiveSet,
 }
 
 var AllCars = []*game.Car{Viper, NissanR32}

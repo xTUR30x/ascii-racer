@@ -7,7 +7,7 @@ import "ascii-racer/game"
 var SunCircuit = &game.Circuit{
 	Name: "Autódromo del Sol",
 	Sections: []*game.Section{
-		StartStraight, FastCorner, MainStraight, Hairpin,
+		StartStraight, FastCorner, MainStraight, BlindCorner, Hairpin, FinishLine,
 	},
 	WeatherOdds: map[game.Weather]float64{
 		game.Sunny: 0.7, game.Windy: 0.2, game.Rainy: 0.1,
@@ -17,7 +17,7 @@ var SunCircuit = &game.Circuit{
 var CoastCircuit = &game.Circuit{
 	Name: "Circuito Costero",
 	Sections: []*game.Section{
-		StartStraight, FastCorner, MainStraight, Cobbles, LongBanked, BlindCorner, Hairpin,
+		StartStraight, FastCorner, MainStraight, BlindCorner, Hairpin, FinishLine,
 	},
 	WeatherOdds: map[game.Weather]float64{
 		game.Sunny: 0.4, game.Rainy: 0.3, game.Windy: 0.2, game.Foggy: 0.1,
@@ -27,7 +27,7 @@ var CoastCircuit = &game.Circuit{
 var MistValley = &game.Circuit{
 	Name: "Valle de la Niebla",
 	Sections: []*game.Section{
-		StartStraight, Cobbles, MainStraight, BlindCorner, LongBanked, Hairpin,
+		StartStraight, Cobbles, MainStraight, BlindCorner, LongBanked, Hairpin, FinishLine,
 	},
 	WeatherOdds: map[game.Weather]float64{
 		game.Rainy: 0.5, game.Foggy: 0.2, game.Sunny: 0.1,

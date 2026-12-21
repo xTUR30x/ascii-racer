@@ -18,20 +18,11 @@ func (c *Circuit) Validate(cars ...*Car) error {
 		return fmt.Errorf("pista %q: las probabilidades de clima suman 0", c.Name)
 	}
 
-	for _, s := range c.Sections {
-		if s.Dir == DirStraight {
-			continue
-		}
-		for _, car := range cars {
-			pm, ok := car.Moveset[s.Name]
-			if !ok {
-				return fmt.Errorf("pista %q: %s no tiene movimientos para %q", c.Name, car.Name, s.Name)
-			}
-			for _, ph := range []Phase{Entry, Apex, Exit} {
-				if len(pm[ph]) == 0 {
-					return fmt.Errorf("pista %q: %s no tiene movimientos de %s en %q",
-						c.Name, car.Name, PhaseName(ph), s.Name)
-				}
+	for _, car := range cars {
+		for _, ph := range []Phase{Entry, Apex, Exit} {
+			if n := len(car.Moveset[ph]); n != MaxCards {
+				return fmt.Errorf("%s: la fase %s tiene %d movimientos y debe tener %d",
+					car.Name, PhaseName(ph), n, MaxCards)
 			}
 		}
 	}

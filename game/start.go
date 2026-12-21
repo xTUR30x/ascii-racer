@@ -6,11 +6,9 @@ import (
 	"time"
 )
 
-const StartGapScale = 10.0 // diferencia de Speed × esto = metros de ventaja
-
 func (r *Race) StartGap() float64 {
-	diff := r.Player.Car.Speed - r.Rival.Car.Speed
-	return clamp(-diff*StartGapScale, -MaxGap, MaxGap)
+	gain := StraightGain(r.Player.Car, r.Rival.Car, r.Track[r.Current].Length)
+	return clamp(-gain, -MaxGap, MaxGap)
 }
 
 // NextSection: la sección que viene después de la actual (nil si es la última)
@@ -62,7 +60,10 @@ func (r *Race) RunStart() {
 	} else if r.Gap < 0 {
 		msg = r.Player.Car.Name + " sale líder"
 	}
-	r.AddLog("Salida: " + msg)
+	r.AddLog(fmt.Sprintf("Salida: %s %.0f vs %s %.0f km/h",
+		r.Player.Car.Name, StraightSpeed(r.Player.Car),
+		r.Rival.Car.Name, StraightSpeed(r.Rival.Car)))
+	r.AddLog("  " + msg)
 	r.Render(Scene{Banner: msg, Status: "Salida",
 		PlayerX: finalP, RivalX: finalR, Offset: frames * 3, Next: next})
 	time.Sleep(1500 * time.Millisecond)

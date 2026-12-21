@@ -37,6 +37,6 @@ var WeatherRules = game.WeatherTable{
 		ByMove: map[*game.Move]float64{
 			DiveBomb: 0.80, // lanzarte a ciegas es arriesgado
 		},
-		HideInfo: true,
+		HideWith: BlindCorner,
 	},
 }

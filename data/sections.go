@@ -8,8 +8,10 @@ const (
 	SecStraight   = "Recta Principal"
 	SecCobbles    = "Adoquines"
 	SecLongBanked = "Peraltada Larga"
-	SecBlind      = "Curva Ciega"
+	SecBlind      = "Curva "
 	SecHairpin    = "Horquilla"
+	SecFinish     = "Meta"
+	SecHidden     = "???"
 )
 
 func affinity(off, def, tech float64) map[game.BattleCategory]float64 {
@@ -60,6 +62,22 @@ var bankedArt = []string{
 	`                  | `,
 }
 
+var FinishArt = []string{
+	`#.#.#.#.#.#.#.#.#.#.`,
+	`.#.#.#.#.#.#.#.#.#.#`,
+	`#.#.#.#.#.#.#.#.#.#.`,
+	`.#.#.#.#.#.#.#.#.#.#`,
+}
+
+var HiddenArt = []string{
+	`       ?????        `,
+	`      ?     ?       `,
+	`            ?       `,
+	`          ??        `,
+	`         ?          `,
+	`         .          `,
+}
+
 // ---- Secciones ----
 
 var StartStraight = &game.Section{
@@ -99,7 +117,13 @@ var BlindCorner = &game.Section{
 	Name: SecBlind, Dir: game.DirRight, Length: 180,
 	Features: []game.SectionFeature{game.Blind},
 	Affinity: affinity(0.8, 1.1, 1.1), // el Ofensivo se penaliza
-	Art:      fastCornerArt,           // la UI lo oculta hasta entrar
+	Art:      HiddenArt,               // la UI lo oculta hasta entrar
+}
+
+var FinishLine = &game.Section{
+	Name: SecFinish, Dir: game.DirStraight, Length: 100,
+	Affinity: affinity(1.0, 1.0, 1.0),
+	Art:      FinishArt,
 }
 
 var Hairpin = &game.Section{

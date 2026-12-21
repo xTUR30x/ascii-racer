@@ -253,6 +253,8 @@ func featureName(f SectionFeature) string {
 		return "Horquilla"
 	case Blind:
 		return "Ciega"
+	case Guardrail:
+		return "Guardrail"
 	}
 	return "?"
 }
@@ -456,38 +458,27 @@ func (r *Race) centerBox(sc Scene) []string {
 
 // ---------------------------- COLUMNA DERECHA: próxima sección ----------------------------
 
-var metaArt = []string{
-	`#.#.#.#.#.#.`,
-	`.#.#.#.#.#.#`,
-	`#.#.#.#.#.#.`,
-	`.#.#.#.#.#.#`,
-}
-
-var blindArt = []string{
-	`       ?????        `,
-	`      ?     ?       `,
-	`            ?       `,
-	`          ??        `,
-	`         ?          `,
-	`         .          `,
-}
-
 func (r *Race) rightColumn(next *Section, status string) []string {
 	const artRows = 6
 	w := RightW - 2
 
-	fog := r.HidesInfo()
-	art, label := metaArt, "META"
+	fog := r.rule().HideWith // nil si no hay niebla
 	hidden := false
-	if next != nil {
+
+	var art []string
+	var label string
+	if next == nil { // última sección: se muestra la meta en la que estás
+		cur := r.Track[r.Current]
+		art, label = cur.Art, cur.Name
+	} else {
 		art, label = next.Art, next.Name
-		if next.Has(Blind) || fog {
-			art, hidden = blindArt, true
-		}
-		if fog {
-			label = "???"
+		if fog != nil {
+			art, label, hidden = fog.Art, fog.Name, true
+		} else if next.Has(Blind) {
+			hidden = true
 		}
 	}
+
 	rows := centerBlock(padRows(art, artRows), w)
 	rows = append(rows, hr('-'), center(Yellow+fit(label, w)+Reset, w))
 	out := frame(rows, w, "PRÓXIMA", FrameColor)
@@ -500,7 +491,7 @@ func (r *Race) rightColumn(next *Section, status string) []string {
 		if hidden {
 			info[0], info[2] = "Dir: ???", "Rasgos: ???"
 		}
-		if fog {
+		if fog != nil {
 			info[1] = "Largo: ???"
 		}
 	} else {

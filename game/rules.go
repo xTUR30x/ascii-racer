@@ -31,7 +31,7 @@ func (r *Race) ContextFor(isPlayer bool) MovementContext {
 		Me: r.Rival, Rival: r.Player, Rule: r.rule()}
 }
 
-func Available(m *Move, c MovementContext) bool { return BlockReason(m, c) == "" }
+func Available(m *Move, p Phase, c MovementContext) bool { return BlockReason(m, p, c) == "" }
 
 func wearFactor(p Phase, s *CarState) float64 {
 	var cur, max float64
@@ -51,6 +51,9 @@ func wearFactor(p Phase, s *CarState) float64 {
 
 // FinalMeters: metros reales de un movimiento en este contexto
 func FinalMeters(mv *Move, p Phase, c MovementContext) float64 {
+	if !allMet(mv.OnlyWhen, c) {
+		return 0
+	}
 	m := mv.Distance
 	m *= c.Me.Car.Stats.For(mv.Category)
 	m *= wearFactor(p, c.Me)
@@ -59,6 +62,9 @@ func FinalMeters(mv *Move, p Phase, c MovementContext) float64 {
 	}
 	for _, mod := range mv.Modifiers {
 		m = mod.Apply(c, m)
+	}
+	for _, b := range c.Me.buffsFor(p, mv) {
+		m += b.Meters
 	}
 	m *= c.Rule.MetersFor(mv) // clima: por categoría y por movimiento
 	return m

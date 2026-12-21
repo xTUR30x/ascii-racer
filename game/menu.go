@@ -1,5 +1,7 @@
 package game
 
+import "fmt"
+
 const MaxCards = 4 // la UI dibuja 4 cards
 
 // Improvise: movimiento de emergencia cuando todo lo demás está bloqueado
@@ -19,8 +21,11 @@ type MoveCard struct {
 }
 
 // BlockReason devuelve "" si el movimiento se puede usar, o el motivo si no
-func BlockReason(m *Move, c MovementContext) string {
-	if !c.Me.Resources.Covers(EffectiveCost(m, c.Rule)) {
+func BlockReason(m *Move, p Phase, c MovementContext) string {
+	if left, ok := c.Me.lockOn(p, m); ok {
+		return fmt.Sprintf("Bloqueado (%d)", left)
+	}
+	if !c.Me.Resources.Covers(CostFor(m, p, c)) {
 		return "Sin recursos"
 	}
 	for _, cond := range m.Requires {
@@ -34,15 +39,15 @@ func BlockReason(m *Move, c MovementContext) string {
 // CardsFor: las cards del jugador (máximo 4) para una fase de la sección actual
 func (r *Race) CardsFor(p Phase) []MoveCard {
 	ctx := r.ContextFor(true)
-	moves := r.Player.Car.Moveset[ctx.Section.Name][p]
+	moves := r.Player.Car.Moveset[p]
 	if len(moves) > MaxCards {
 		moves = moves[:MaxCards]
 	}
 
 	cards := make([]MoveCard, 0, len(moves))
 	for _, m := range moves {
-		card := MoveCard{Move: m, Cost: EffectiveCost(m, ctx.Rule)}
-		if reason := BlockReason(m, ctx); reason != "" {
+		card := MoveCard{Move: m, Cost: CostFor(m, p, ctx)}
+		if reason := BlockReason(m, p, ctx); reason != "" {
 			card.Locked, card.Reason = true, reason
 		}
 		cards = append(cards, card)

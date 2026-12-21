@@ -69,7 +69,7 @@ func EffectiveCost(m *Move, rule WeatherRule) Resources {
 func (r *Race) rule() WeatherRule { return r.WeatherRules[r.Weather] }
 
 // HidesInfo: ¿el clima actual oculta la próxima sección?
-func (r *Race) HidesInfo() bool { return r.rule().HideInfo }
+func (r *Race) HidesInfo() bool { return r.rule().HideWith != nil }
 
 // RollWeather elige un clima según las probabilidades de la pista
 // y una duración aleatoria de 1 a MaxWeatherTurns.

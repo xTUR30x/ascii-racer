@@ -45,6 +45,24 @@ const (
 	Foggy
 )
 
+type MoveType int
+
+const (
+	Dirty MoveType = iota
+	Savage
+	Smooth
+	Sly
+	Brute
+)
+
+type DriveTrain int
+
+const (
+	AWD DriveTrain = iota
+	RWD
+	FWD
+)
+
 // ---------------------------- TRACK ATTRIBUTES ----------------------------
 
 // Section Directions
@@ -65,6 +83,7 @@ const (
 	Bumps
 	Hairpin
 	Blind
+	Guardrail
 )
 
 // Track Section
@@ -99,17 +118,40 @@ type WeatherRule struct {
 	ByMove      map[*Move]float64          // multiplica los metros de movimientos concretos
 	TiresMult   float64                    // multiplica el gasto de neumáticos (0 = neutro)
 	BrakesMult  float64                    // multiplica el gasto de frenos (0 = neutro)
-	HideInfo    bool                       // niebla: oculta la próxima sección
+	HideWith    *Section                   // niebla: oculta la próxima sección
 }
 
 // Movement Context
 type MovementContext struct {
-	Section *Section
-	Weather Weather
-	Gap     float64
-	Me      *CarState // el coche desde cuyo punto de vista se evalúa
-	Rival   *CarState
-	Rule    WeatherRule
+	Section   *Section
+	Weather   Weather
+	Gap       float64
+	Me        *CarState // el coche desde cuyo punto de vista se evalúa
+	Rival     *CarState
+	Rule      WeatherRule
+	MyMove    *Move
+	RivalMove *Move
+}
+
+// Buff: bono para el próximo movimiento de una fase
+type Buff struct {
+	Label  string
+	Phase  Phase              // fase en la que se consume
+	Match  func(m *Move) bool // nil = vale cualquier movimiento
+	Meters float64            // metros extra (solo si ese movimiento gana)
+	Cost   Resources
+}
+
+// MoveEffect: algo que pasa al usar el movimiento (gane o pierda)
+type MoveEffect struct {
+	Label string
+	Apply func(c MovementContext)
+}
+
+type Lock struct {
+	Move  *Move
+	Phase Phase
+	Left  int
 }
 
 // Movement Condition
@@ -133,12 +175,22 @@ type Counter struct {
 type Move struct {
 	Name        string
 	Category    BattleCategory
+	Type        MoveType
 	Distance    float64
+	ChaseBonus  float64
 	Description string
 	Cost        Resources
-	Requires    []MovementCondition
+	Requires    []MovementCondition // para poder elegirlo
+	OnlyWhen    []MovementCondition // para que tenga efecto (metros, golpe, OnUse)
+	Nullifies   []MovementCondition // si se cumplen, anula el movimiento del rival
 	Modifiers   []MovementModifier
 	Counters    []Counter
+	OnUse       []MoveEffect
+	Hit         float64          // metros que el rival pierde este turno
+	Immune      []MoveType       // sus efectos (Hit, bloqueos) no te afectan
+	Pierces     []BattleCategory // gana a estas categorías e ignora sus counters e inmunidades
+	Unblockable bool             // se aplica sin comparar categorías
+	BasicMove   bool
 }
 
 // Movesets by phase
@@ -147,12 +199,14 @@ type PhaseMoves map[Phase][]*Move
 // Car
 type Car struct {
 	Name         string
+	DriveTrain   DriveTrain
 	Speed        float64
+	Weight       float64
 	Style        BattleCategory
 	Stats        CarStats
 	MaxResources Resources
 	Art          []string
-	Moveset      map[string]PhaseMoves
+	Moveset      PhaseMoves
 }
 
 // Car State
@@ -160,6 +214,8 @@ type CarState struct {
 	Car       *Car
 	Resources Resources
 	Lane      Lane
+	Buffs     []Buff
+	Locks     []Lock
 }
 
 // Circuit: una pista reutilizable

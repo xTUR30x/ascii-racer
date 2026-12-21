@@ -12,22 +12,43 @@ func (r *Race) draw(banner, status string, offset int, cards []MoveCard) {
 		Offset: offset, Next: r.NextSection(), Cards: cards})
 }
 
+// settle: cierra la fase. Descarta buffs gastados y aplica los efectos de los movimientos usados.
+func (r *Race) settle(p Phase, res DuelResult, pm, rm *Move) {
+	for _, s := range []*CarState{r.Player, r.Rival} {
+		s.dropBuffs(p)
+		s.tickLocks(p)
+	}
+	r.useEffects("Tú", pm, res.PCtx, res.PAnnulled)
+	r.useEffects("Rival", rm, res.RCtx, res.RAnnulled)
+}
+
+// useEffects aplica los OnUse, salvo que el movimiento haya sido anulado o no cumpla OnlyWhen
+func (r *Race) useEffects(who string, m *Move, c MovementContext, annulled bool) {
+	if annulled || !allMet(m.OnlyWhen, c) {
+		return
+	}
+	for _, e := range m.OnUse {
+		e.Apply(c)
+		r.AddLog(Gray + "  " + who + ": " + e.Label + Reset)
+	}
+}
+
 // aiMove: la IA elige entre sus movimientos disponibles según su perfil
 func (r *Race) aiMove(p Phase) *Move {
 	ctx := r.ContextFor(false)
-	all := r.Rival.Car.Moveset[ctx.Section.Name][p]
+	all := r.Rival.Car.Moveset[p]
 	if len(all) > MaxCards {
 		all = all[:MaxCards]
 	}
 
 	var ok []*Move
 	for _, m := range all {
-		if BlockReason(m, ctx) == "" {
+		if BlockReason(m, p, ctx) == "" {
 			ok = append(ok, m)
 		}
 	}
 	if len(ok) == 0 {
-		return Improvise
+		return fallback(p)
 	}
 	return r.ai().Pick(ok)
 }
@@ -55,9 +76,10 @@ func (r *Race) RunPhase(p Phase) {
 		})
 		pm = cards[idx].Move
 	} else {
-		r.draw(Red+"Sin opciones: improvisas"+Reset, status, 0, cards)
+		pm = fallback(p)
+		r.draw(Red+"Sin recursos: "+Reset+moveTag(pm), status, 0, cards)
 		time.Sleep(1800 * time.Millisecond)
-		pm = Improvise
+		r.AddLog(Red + "  Sin opciones: se usa el movimiento por defecto" + Reset)
 	}
 	rm := r.aiMove(p)
 
@@ -85,9 +107,10 @@ func (r *Race) RunPhase(p Phase) {
 		banner = Yellow + "Empate: nadie gana metros" + Reset
 		r.AddLog(Yellow + "  Empate: misma categoría, nadie gana metros" + Reset)
 	}
-	if res.Note != "" {
-		r.AddLog(Yellow + "  " + res.Note + Reset)
+	for _, n := range res.Notes {
+		r.AddLog(Yellow + "  " + n + Reset)
 	}
+	r.settle(p, res, pm, rm) // antes: r.settle(p, pm, rm)
 	r.TickWeather()
 	r.draw(banner, status, 0, nil)
 	time.Sleep(1800 * time.Millisecond)
@@ -95,18 +118,40 @@ func (r *Race) RunPhase(p Phase) {
 
 // runStraight: de momento una recta es solo una animación
 func (r *Race) runStraight(sec *Section) {
-	for f := 0; f < 25; f++ {
-		r.draw("Recta: "+sec.Name, "Recta", f*3, nil)
+	gain := StraightGain(r.Player.Car, r.Rival.Car, sec.Length)
+	from := r.Gap
+	to := clamp(from-gain, -MaxGap, MaxGap) // ganar metros reduce el gap
+
+	const frames = 25
+	for f := 1; f <= frames; f++ {
+		r.Gap = from + (to-from)*float64(f)/frames
+		r.draw("Recta: "+sec.Name, "Recta", f*3, nil) // nil = sin cards
 		time.Sleep(50 * time.Millisecond)
 	}
-	r.TickWeather() // una recta cuenta como un turno
+	r.Gap = to
+
+	banner := Yellow + "Recta: igualdad" + Reset
+	switch {
+	case gain > 0.05:
+		banner = Green + fmt.Sprintf("Recta: ganas %.1f m", gain) + Reset
+	case gain < -0.05:
+		banner = Red + fmt.Sprintf("Recta: pierdes %.1f m", -gain) + Reset
+	}
+	r.AddLog(fmt.Sprintf("Recta: %s %.0f vs %s %.0f km/h",
+		r.Player.Car.Name, StraightSpeed(r.Player.Car),
+		r.Rival.Car.Name, StraightSpeed(r.Rival.Car)))
+	r.AddLog(banner)
+
+	r.TickWeather() // una recta cuenta como un turno de clima
+	r.draw(banner, "Recta", 0, nil)
+	time.Sleep(1500 * time.Millisecond)
 }
 
 // RunSection juega la sección actual
 func (r *Race) RunSection() {
 	sec := r.Track[r.Current]
 	if sec.Dir == DirStraight {
-		r.runStraight(sec)
+		r.runStraight(sec) // rectas: sin cards, sin duelo
 		return
 	}
 	for _, p := range []Phase{Entry, Apex, Exit} {
