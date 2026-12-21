@@ -1,19 +1,26 @@
 package game
 
-// MoveCard: una opción tal como se muestra en las cards.
-// Si Move es nil, es una card genérica (Title + Lines), como las de carril.
+const MaxCards = 4 // la UI dibuja 4 cards
+
+// Improvise: movimiento de emergencia cuando todo lo demás está bloqueado
+var Improvise = &Move{
+	Name: "Improvisar", Category: Defensive, Distance: 1,
+	Description: "Sin opciones: conduces como puedes.",
+}
+
 type MoveCard struct {
 	Move     *Move
+	Cost     Resources
 	Locked   bool
-	Reason   string // por qué está bloqueado
-	Selected bool   // resaltada en amarillo (solo la usa la UI)
-	Title    string // solo para cards genéricas
+	Reason   string
+	Selected bool
+	Title    string // solo para cards genéricas (carriles)
 	Lines    []string
 }
 
 // BlockReason devuelve "" si el movimiento se puede usar, o el motivo si no
 func BlockReason(m *Move, c MovementContext) string {
-	if !c.Me.Resources.Covers(m.Cost) {
+	if !c.Me.Resources.Covers(EffectiveCost(m, c.Rule)) {
 		return "Sin recursos"
 	}
 	for _, cond := range m.Requires {
@@ -24,14 +31,17 @@ func BlockReason(m *Move, c MovementContext) string {
 	return ""
 }
 
-// CardsFor construye las tarjetas del jugador para una fase de la sección actual
+// CardsFor: las cards del jugador (máximo 4) para una fase de la sección actual
 func (r *Race) CardsFor(p Phase) []MoveCard {
 	ctx := r.ContextFor(true)
 	moves := r.Player.Car.Moveset[ctx.Section.Name][p]
+	if len(moves) > MaxCards {
+		moves = moves[:MaxCards]
+	}
 
 	cards := make([]MoveCard, 0, len(moves))
 	for _, m := range moves {
-		card := MoveCard{Move: m}
+		card := MoveCard{Move: m, Cost: EffectiveCost(m, ctx.Rule)}
 		if reason := BlockReason(m, ctx); reason != "" {
 			card.Locked, card.Reason = true, reason
 		}
@@ -40,12 +50,22 @@ func (r *Race) CardsFor(p Phase) []MoveCard {
 	return cards
 }
 
-// ChooseCard deja navegar con las flechas y elegir con Enter.
-// Devuelve el índice elegido. show dibuja la pantalla con las cards recibidas.
+// HasAvailable: ¿hay al menos una card que se pueda elegir?
+func HasAvailable(cards []MoveCard) bool {
+	for _, c := range cards {
+		if !c.Locked {
+			return true
+		}
+	}
+	return false
+}
+
+// ChooseCard: flechas para navegar, Enter para elegir. Devuelve el índice.
+// Llámala solo si HasAvailable(cards) es true, o no terminará nunca.
 func ChooseCard(cards []MoveCard, show func(view []MoveCard)) int {
 	n := len(cards)
 	sel := 0
-	for sel < n-1 && cards[sel].Locked { // empieza en la primera disponible
+	for sel < n-1 && cards[sel].Locked {
 		sel++
 	}
 	for {

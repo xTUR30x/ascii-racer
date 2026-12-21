@@ -2,20 +2,6 @@ package data
 
 import "ascii-racer/game"
 
-// Cars
-func standardMoveset() map[string]game.PhaseMoves {
-	pm := game.PhaseMoves{
-		game.Entry: {LateBraking, NormalBraking, TrailBraking},
-		game.Apex:  {InsideAttack, OutsideAttack, InertialDrift, GutterRun},
-		game.Exit:  {StrongExit, NormalExit, LaneChange},
-	}
-	set := map[string]game.PhaseMoves{}
-	for _, s := range Track {
-		set[s.Name] = pm
-	}
-	return set
-}
-
 var Viper = &game.Car{
 	Name:         "Viper",
 	Style:        game.Offensive,
@@ -44,5 +30,4 @@ var NissanR32 = &game.Car{
 	Moveset: standardMoveset(),
 }
 
-// AllCars sirve para el futuro menú de selección de coche
 var AllCars = []*game.Car{Viper, NissanR32}

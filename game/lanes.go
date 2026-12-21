@@ -3,7 +3,6 @@ package game
 import (
 	"fmt"
 	"math"
-	"math/rand"
 	"time"
 )
 
@@ -44,7 +43,7 @@ func (r *Race) ApplyPositioning(sec *Section, pLane, rLane Lane) string {
 	}
 	if r.Gap == 0 {
 		// PENDIENTE: puerta con puerta (mantener carril o retroceder)
-		return "Puerta con puerta: mantienen carril"
+		return "Lado a lado: mantienen carril"
 	}
 
 	r.Player.Lane, r.Rival.Lane = pLane, rLane
@@ -60,7 +59,7 @@ func (r *Race) ApplyPositioning(sec *Section, pLane, rLane Lane) string {
 
 	switch {
 	case fLane == lLane:
-		msg = "Mismo carril: el perseguidor no avanza"
+		msg = "Mismo carril: sin cambios"
 	case f <= CloseGap && fLane == inside:
 		f = -InsideBonus
 		msg = "Paralelo por dentro: adelanta 1 m"
@@ -69,7 +68,7 @@ func (r *Race) ApplyPositioning(sec *Section, pLane, rLane Lane) string {
 		msg = "Paralelo por fuera: el líder gana 1 m"
 	case fLane == inside:
 		f -= InsideBonus
-		msg = "Interior: el perseguidor recorta 1 m"
+		msg = "Interior: recorta 1 m"
 	default:
 		msg = "Por fuera y lejos: sin cambios"
 	}
@@ -83,20 +82,15 @@ func (r *Race) ApplyPositioning(sec *Section, pLane, rLane Lane) string {
 	return msg
 }
 
-// aiLane: la IA elige el interior el 65% de las veces
-func aiLane(inside Lane) Lane {
-	if rand.Float64() < 0.65 {
-		return inside
-	}
-	return 1 - inside
-}
-
-// laneCards: las dos opciones de carril, en orden Left, Right (índice = Lane)
-func laneCards(inside Lane) []MoveCard {
+// laneCards: las dos opciones de carril (índice = Lane). En curva ciega no se ve el interior.
+func laneCards(inside Lane, blind bool) []MoveCard {
 	mk := func(l Lane, title, arrow string) MoveCard {
 		tag := "exterior"
 		if l == inside {
 			tag = "INTERIOR +1m"
+		}
+		if blind {
+			tag = "???"
 		}
 		return MoveCard{Title: title, Lines: []string{arrow, tag}}
 	}
@@ -117,24 +111,36 @@ func (r *Race) RunPositioning() {
 		return
 	}
 
+	fog := r.HidesInfo()
+	blind := sec.Has(Blind) || fog
+	hint := "interior: " + laneText(inside)
+	ai := r.ai()
+	if blind {
+		hint = "curva ciega"
+		if fog {
+			hint = "niebla"
+		}
+		ai = AIRandom
+	}
+
 	show := func(banner string, cards []MoveCard) {
 		px, rx := r.CarXs()
 		r.Render(Scene{Banner: banner, Status: PhaseName(Positioning),
 			PlayerX: px, RivalX: rx, Next: sec, Cards: cards})
 	}
-	cards := laneCards(inside)
+	cards := laneCards(inside, blind)
 
 	var pLane, rLane Lane
 	if r.Gap <= 0 { // el jugador lidera (o gap 0): elige primero
 		idx := ChooseCard(cards, func(v []MoveCard) {
-			show("Elige carril (interior: "+laneText(inside)+")", v)
+			show("Elige carril ("+hint+")", v)
 		})
 		pLane = Lane(idx)
-		rLane = aiLane(inside)
-	} else { // el rival lidera: elige primero y el jugador lo ve
-		rLane = aiLane(inside)
+		rLane = ai.Lane(inside)
+	} else { // el rival lidera: elige primero
+		rLane = ai.Lane(inside)
 		idx := ChooseCard(cards, func(v []MoveCard) {
-			show("Rival: "+laneText(rLane)+". Elige (int: "+laneText(inside)+")", v)
+			show("Rival: "+laneText(rLane)+". Elige ("+hint+")", v)
 		})
 		pLane = Lane(idx)
 	}

@@ -249,6 +249,10 @@ func featureName(f SectionFeature) string {
 		return "Banking"
 	case Bumps:
 		return "Baches"
+	case Hairpin:
+		return "Horquilla"
+	case Blind:
+		return "Ciega"
 	}
 	return "?"
 }
@@ -349,7 +353,8 @@ func (r *Race) leftColumn() []string {
 	for i := range lines {
 		lines[i] = Yellow + lines[i] + Reset
 	}
-	lines = append(lines, hr('-'), center(Yellow+name+Reset, LeftW-2))
+	lines = append(lines, hr('-'),
+		center(Yellow+fmt.Sprintf("%s (%d)", name, r.WeatherLeft)+Reset, LeftW-2))
 	out := frame(lines, LeftW-2, "", FrameColor)
 
 	// Barras verticales del jugador: T = neumáticos, B = frenos
@@ -458,38 +463,30 @@ var metaArt = []string{
 	`.#.#.#.#.#.#`,
 }
 
-// trackMap: resumen de todo el circuito. Amarillo = actual, gris = ya pasada
-func (r *Race) trackMap() string {
-	parts := make([]string, len(r.Track))
-	for i, s := range r.Track {
-		sym := "=="
-		switch s.Dir {
-		case DirRight:
-			sym = "->"
-		case DirLeft:
-			sym = "<-"
-		}
-		if i == 0 {
-			sym = "S "
-		}
-		color := Reset
-		if i < r.Current {
-			color = Gray
-		} else if i == r.Current {
-			color = Yellow
-		}
-		parts[i] = color + "[" + sym + "]" + Reset
-	}
-	return " " + strings.Join(parts, "-")
+var blindArt = []string{
+	`       ?????        `,
+	`      ?     ?       `,
+	`            ?       `,
+	`          ??        `,
+	`         ?          `,
+	`         .          `,
 }
 
 func (r *Race) rightColumn(next *Section, status string) []string {
 	const artRows = 6
 	w := RightW - 2
 
+	fog := r.HidesInfo()
 	art, label := metaArt, "META"
+	hidden := false
 	if next != nil {
 		art, label = next.Art, next.Name
+		if next.Has(Blind) || fog {
+			art, hidden = blindArt, true
+		}
+		if fog {
+			label = "???"
+		}
 	}
 	rows := centerBlock(padRows(art, artRows), w)
 	rows = append(rows, hr('-'), center(Yellow+fit(label, w)+Reset, w))
@@ -500,6 +497,12 @@ func (r *Race) rightColumn(next *Section, status string) []string {
 		info[0] = "Dir: " + directionText(next.Dir)
 		info[1] = fmt.Sprintf("Largo: %.0f m", next.Length)
 		info[2] = "Rasgos: " + featuresText(next)
+		if hidden {
+			info[0], info[2] = "Dir: ???", "Rasgos: ???"
+		}
+		if fog {
+			info[1] = "Largo: ???"
+		}
 	} else {
 		info[0] = "Fin de carrera"
 	}
@@ -554,8 +557,8 @@ func cardRows(c MoveCard) ([]string, string) {
 		}
 		rows = []string{
 			center(nameColor+fit(m.Name, inner)+Reset, inner),
-			center("Brakes: "+delta(m.Cost.Brakes), inner),
-			center("Tires:  "+delta(m.Cost.Tires), inner),
+			center("Brakes: "+delta(c.Cost.Brakes), inner),
+			center("Tires:  "+delta(c.Cost.Tires), inner),
 			center(last, inner),
 		}
 	}

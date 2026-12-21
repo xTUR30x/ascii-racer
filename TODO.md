@@ -1,0 +1,2 @@
+- [] Pulir lo de los movimiento pq hay movimientos que deben cambiarte de carril, asi como los costes. 
+- [] Cuando dos movimientos del mismo tipo se efectuen que ambos avancen ambos las cantidades de sus movimientos seleccionados.

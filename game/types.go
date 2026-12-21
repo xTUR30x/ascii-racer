@@ -63,6 +63,8 @@ const (
 	Gutter SectionFeature = iota
 	Banking
 	Bumps
+	Hairpin
+	Blind
 )
 
 // Track Section
@@ -90,6 +92,16 @@ type CarStats struct {
 	Technical float64
 }
 
+// WeatherRule: qué le hace un clima al juego. Los valores vacíos son neutros.
+type WeatherRule struct {
+	Description string                     // texto corto para el registro
+	ByCategory  map[BattleCategory]float64 // multiplica los metros por categoría
+	ByMove      map[*Move]float64          // multiplica los metros de movimientos concretos
+	TiresMult   float64                    // multiplica el gasto de neumáticos (0 = neutro)
+	BrakesMult  float64                    // multiplica el gasto de frenos (0 = neutro)
+	HideInfo    bool                       // niebla: oculta la próxima sección
+}
+
 // Movement Context
 type MovementContext struct {
 	Section *Section
@@ -97,6 +109,7 @@ type MovementContext struct {
 	Gap     float64
 	Me      *CarState // el coche desde cuyo punto de vista se evalúa
 	Rival   *CarState
+	Rule    WeatherRule
 }
 
 // Movement Condition
@@ -110,6 +123,12 @@ type MovementModifier struct {
 	Apply func(c MovementContext, meters float64) float64 // recibe la situación y la distancia, devuelve un valor modificado
 }
 
+// Counter Represents a counter-move that can be used against a rival's move.
+type Counter struct {
+	Label string
+	Cut   func(c MovementContext, rival *Move) float64
+}
+
 // Movement
 type Move struct {
 	Name        string
@@ -119,6 +138,7 @@ type Move struct {
 	Cost        Resources
 	Requires    []MovementCondition
 	Modifiers   []MovementModifier
+	Counters    []Counter
 }
 
 // Movesets by phase
@@ -142,14 +162,24 @@ type CarState struct {
 	Lane      Lane
 }
 
+// Circuit: una pista reutilizable
+type Circuit struct {
+	Name        string
+	Sections    []*Section
+	WeatherOdds map[Weather]float64 // pesos relativos, no hace falta que sumen 1
+}
+
 // Race Manager
 type Race struct {
-	Track   []*Section
-	Current int
-	Weather Weather
-	Gap     float64
-	Player  *CarState
-	Rival   *CarState
-	RivalAI *AIProfile
-	Log     []string
+	Track        []*Section
+	Circuit      *Circuit
+	WeatherRules WeatherTable
+	WeatherLeft  int
+	Current      int
+	Weather      Weather
+	Gap          float64
+	Player       *CarState
+	Rival        *CarState
+	RivalAI      *AIProfile
+	Log          []string
 }

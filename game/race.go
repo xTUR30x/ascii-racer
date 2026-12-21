@@ -12,10 +12,13 @@ func (r *Race) draw(banner, status string, offset int, cards []MoveCard) {
 		Offset: offset, Next: r.NextSection(), Cards: cards})
 }
 
-// aiMove: la IA elige al azar entre sus movimientos disponibles
+// aiMove: la IA elige entre sus movimientos disponibles según su perfil
 func (r *Race) aiMove(p Phase) *Move {
 	ctx := r.ContextFor(false)
 	all := r.Rival.Car.Moveset[ctx.Section.Name][p]
+	if len(all) > MaxCards {
+		all = all[:MaxCards]
+	}
 
 	var ok []*Move
 	for _, m := range all {
@@ -24,7 +27,7 @@ func (r *Race) aiMove(p Phase) *Move {
 		}
 	}
 	if len(ok) == 0 {
-		return all[0]
+		return Improvise
 	}
 	return r.ai().Pick(ok)
 }
@@ -45,13 +48,19 @@ func (r *Race) RunPhase(p Phase) {
 	status := PhaseName(p)
 	cards := r.CardsFor(p)
 
-	idx := ChooseCard(cards, func(v []MoveCard) {
-		r.draw("Elige tu movimiento", status, 0, v)
-	})
-	pm := cards[idx].Move
+	var pm *Move
+	if HasAvailable(cards) {
+		idx := ChooseCard(cards, func(v []MoveCard) {
+			r.draw("Elige tu movimiento", status, 0, v)
+		})
+		pm = cards[idx].Move
+	} else {
+		r.draw(Red+"Sin opciones: improvisas"+Reset, status, 0, cards)
+		time.Sleep(1800 * time.Millisecond)
+		pm = Improvise
+	}
 	rm := r.aiMove(p)
 
-	// El rival revela su movimiento, con el color de su categoría
 	r.draw("Rival: "+moveTag(rm), status, 0, nil)
 	time.Sleep(1200 * time.Millisecond)
 
@@ -61,7 +70,6 @@ func (r *Race) RunPhase(p Phase) {
 	r.Gap = old
 	r.animateGap(old, target, status)
 
-	// Registro del combate
 	r.AddLog(fmt.Sprintf("[%s] Tú: %s  vs  %s: %s",
 		status, moveTag(pm), r.Rival.Car.Name, moveTag(rm)))
 
@@ -77,6 +85,10 @@ func (r *Race) RunPhase(p Phase) {
 		banner = Yellow + "Empate: nadie gana metros" + Reset
 		r.AddLog(Yellow + "  Empate: misma categoría, nadie gana metros" + Reset)
 	}
+	if res.Note != "" {
+		r.AddLog(Yellow + "  " + res.Note + Reset)
+	}
+	r.TickWeather()
 	r.draw(banner, status, 0, nil)
 	time.Sleep(1800 * time.Millisecond)
 }
@@ -87,6 +99,7 @@ func (r *Race) runStraight(sec *Section) {
 		r.draw("Recta: "+sec.Name, "Recta", f*3, nil)
 		time.Sleep(50 * time.Millisecond)
 	}
+	r.TickWeather() // una recta cuenta como un turno
 }
 
 // RunSection juega la sección actual
@@ -109,15 +122,16 @@ func (r *Race) Finish() {
 	} else if r.Gap > 0 {
 		msg = Red + "Derrota..." + Reset
 	}
-	r.AddLog("Carrera terminada. Gap final: " + fmt.Sprintf("%+.1f m", r.Gap))
+	r.AddLog(fmt.Sprintf("Carrera terminada. Gap final: %+.1f m", r.Gap))
 	r.draw(msg, "Meta", 0, nil)
 }
 
 // RunRace: toda la carrera
 func (r *Race) RunRace() {
+	r.StartWeather()
 	r.RunStart()
 	for r.Current < len(r.Track)-1 {
-		r.RunPositioning() // antes de cada curva (si la siguiente es recta no hace nada)
+		r.RunPositioning()
 		r.Current++
 		r.RunSection()
 	}
