@@ -87,7 +87,8 @@ func (r *Race) ResolveDuel(p Phase, pm, rm *Move) DuelResult {
 	r.Player.Spend(CostFor(pm, p, pc))
 	r.Rival.Spend(CostFor(rm, p, rc))
 
-	if pm.BasicMove || rm.BasicMove || pm.Unblockable || rm.Unblockable {
+	if pm.BasicMove || rm.BasicMove || pm.Unblockable || rm.Unblockable ||
+		res.PAnnulled || res.RAnnulled {
 		return r.resolveDirect(res, pMeters, rMeters)
 	}
 

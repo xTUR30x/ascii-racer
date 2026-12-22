@@ -49,6 +49,7 @@ func (w WeatherRule) MetersFor(m *Move) float64 {
 	if k, ok := w.ByMove[m]; ok {
 		f *= k
 	}
+	f *= factor(w.ByType, m.Type)
 	return f
 }
 

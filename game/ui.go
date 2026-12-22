@@ -412,12 +412,12 @@ func (r *Race) infoRows() []string {
 	} else if r.Gap > 0 {
 		gapColor = Red
 	}
-	mid := [4]string{
-		"",
-		gapColor + fmt.Sprintf("Gap %+.1f m", r.Gap) + Reset,
-		gapColor + "(" + r.leaderText() + ")" + Reset,
-		"",
+	gapTxt, lead := fmt.Sprintf("Gap %+.1f m", r.Gap), r.leaderText()
+	if r.playerBlinded() {
+		gapTxt, lead, gapColor = "Gap ???", "sin visión", Gray
+		q[2] = "Carril: ???"
 	}
+	mid := [4]string{"", gapColor + gapTxt + Reset, gapColor + "(" + lead + ")" + Reset, ""}
 
 	rows := make([]string, 4)
 	for i := range rows {
@@ -444,7 +444,12 @@ func (r *Race) centerBox(sc Scene) []string {
 	rows := []string{center(sc.Banner, TrackW)}
 	for i, e := range lanes {
 		x := clampInt(e.x, 0, TrackW-CarW) // el coche nunca se sale de la caja
-		for _, line := range e.state.Car.Art {
+		art := e.state.Car.Art
+		if r.playerBlinded() && e.state == r.Rival { // el rival se esconde
+			art = make([]string, len(e.state.Car.Art))
+			art[len(art)/2] = "    ???"
+		}
+		for _, line := range art {
 			rows = append(rows, strings.Repeat(" ", x)+e.color+line+Reset)
 		}
 		if i == 0 {

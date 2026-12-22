@@ -30,6 +30,9 @@ func BlockReason(m *Move, p Phase, c MovementContext) string {
 	}
 	for _, cond := range m.Requires {
 		if !cond.Check(c) {
+			if c.Blinded {
+				return "???" // sin visión no sabes por qué
+			}
 			return cond.Label
 		}
 	}

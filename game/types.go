@@ -88,12 +88,13 @@ const (
 
 // Track Section
 type Section struct {
-	Name     string
-	Dir      Direction
-	Features []SectionFeature
-	Length   float64
-	Affinity map[BattleCategory]float64 // Affinity for each battle category
-	Art      []string                   // ASCII art representation of the section
+	Name         string
+	Dir          Direction
+	Features     []SectionFeature
+	Length       float64
+	Affinity     map[BattleCategory]float64 // Affinity for each battle category
+	TypeAffinity map[MoveType]float64       //Affinity for each move type
+	Art          []string                   // ASCII art representation of the section
 }
 
 // ---------------------------- CAR ATTRIBUTES ----------------------------
@@ -119,6 +120,7 @@ type WeatherRule struct {
 	TiresMult   float64                    // multiplica el gasto de neumáticos (0 = neutro)
 	BrakesMult  float64                    // multiplica el gasto de frenos (0 = neutro)
 	HideWith    *Section                   // niebla: oculta la próxima sección
+	ByType      map[MoveType]float64       // multiplica los metros por tipo
 }
 
 // Movement Context
@@ -131,6 +133,7 @@ type MovementContext struct {
 	Rule      WeatherRule
 	MyMove    *Move
 	RivalMove *Move
+	Blinded   bool
 }
 
 // Buff: bono para el próximo movimiento de una fase
@@ -171,6 +174,13 @@ type Counter struct {
 	Cut   func(c MovementContext, rival *Move) float64
 }
 
+// CostRule: cambio de coste que solo se aplica si se cumplen las condiciones
+type CostRule struct {
+	Label string
+	When  []MovementCondition
+	Delta Resources // negativo = descuento, positivo = recargo
+}
+
 // Movement
 type Move struct {
 	Name        string
@@ -189,8 +199,10 @@ type Move struct {
 	Hit         float64          // metros que el rival pierde este turno
 	Immune      []MoveType       // sus efectos (Hit, bloqueos) no te afectan
 	Pierces     []BattleCategory // gana a estas categorías e ignora sus counters e inmunidades
+	CostIf      []CostRule       //Cambia el costo si se cumple determinada condicion
 	Unblockable bool             // se aplica sin comparar categorías
 	BasicMove   bool
+	ChaseWhen   []MovementCondition // cuándo se cobra el ChaseBonus
 }
 
 // Movesets by phase
@@ -204,6 +216,7 @@ type Car struct {
 	Weight       float64
 	Style        BattleCategory
 	Stats        CarStats
+	TypeBonus    map[MoveType]float64
 	MaxResources Resources
 	Art          []string
 	Moveset      PhaseMoves
@@ -216,6 +229,8 @@ type CarState struct {
 	Lane      Lane
 	Buffs     []Buff
 	Locks     []Lock
+	Last      map[Phase]*Move
+	Concealed int
 }
 
 // Circuit: una pista reutilizable

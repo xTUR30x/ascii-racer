@@ -1,6 +1,7 @@
 package game
 
 import (
+	"fmt"
 	"math"
 	"slices"
 )
@@ -139,9 +140,11 @@ func CostFor(m *Move, p Phase, c MovementContext) Resources {
 		return Resources{}
 	}
 	cost := EffectiveCost(m, c.Rule)
-	for _, b := range c.Me.buffsFor(p, m) {
-		cost.Tires = adjust(cost.Tires, b.Cost.Tires)
-		cost.Brakes = adjust(cost.Brakes, b.Cost.Brakes)
+	for _, rule := range m.CostIf {
+		if allMet(rule.When, c) {
+			cost.Tires = adjust(cost.Tires, rule.Delta.Tires)
+			cost.Brakes = adjust(cost.Brakes, rule.Delta.Brakes)
+		}
 	}
 	return cost
 }
@@ -219,9 +222,48 @@ func SwapLanes() MoveEffect {
 // CancelChaseBonus: se mantiene igual que antes
 func CancelChaseBonus(label string) Counter {
 	return Counter{Label: label, Cut: func(c MovementContext, rival *Move) float64 {
-		if c.Gap < 0 {
-			return rival.ChaseBonus
+		if c.Gap >= 0 || rival.ChaseBonus == 0 {
+			return 0
 		}
-		return 0
+		if !allMet(rival.ChaseWhen, c.Flip()) { // ¿el rival cobraba el bono este turno?
+			return 0
+		}
+		return rival.ChaseBonus
 	}}
+}
+
+// FlipLane: cambias de carril, solo si el rival no está ya en el otro
+func FlipLane() MoveEffect {
+	return MoveEffect{Label: "cambia de carril", Apply: func(c MovementContext) {
+		if c.Rival.Lane != 1-c.Me.Lane {
+			c.Me.Lane = 1 - c.Me.Lane
+		}
+	}}
+}
+
+// OfType: predicado por tipo, igual que OfCategory
+func OfType(ts ...MoveType) func(*Move) bool {
+	return func(m *Move) bool { return slices.Contains(ts, m.Type) }
+}
+
+// ---- Información oculta ----
+
+// Conceal: este coche queda oculto para el rival durante 'turns' duelos
+// (solo cuenta mientras vaya detrás)
+func Conceal(label string, turns int) MoveEffect {
+	return MoveEffect{Label: label, Apply: func(c MovementContext) { c.Me.Concealed = turns }}
+}
+
+// El jugador no ve al rival: el rival lo oculta y va detrás del jugador
+func (r *Race) playerBlinded() bool { return r.Rival.Concealed > 0 && r.Gap < 0 }
+
+// La IA no ve al jugador: el jugador lo oculta y va detrás
+func (r *Race) rivalBlinded() bool { return r.Player.Concealed > 0 && r.Gap > 0 }
+
+// gapText: el gap para el registro ("???" si no se ve)
+func (r *Race) gapText() string {
+	if r.playerBlinded() {
+		return "???"
+	}
+	return fmt.Sprintf("%+.1f m", r.Gap)
 }

@@ -120,24 +120,6 @@ var GutterRun = &game.Move{
 		game.SectionHas(game.Gutter), game.IsBehind(), game.HasSide(game.Inside)},
 }
 
-var InsideAttack = &game.Move{
-	Name: "Inside Attack", Category: game.Offensive, Type: game.Brute, Distance: 3.5, ChaseBonus: 1,
-	Description: "Te cuelas por dentro y tomas el interior. Detrás y con el interior libre: +1 m.",
-	Cost:        game.Resources{Tires: 15},
-	Modifiers: []game.MovementModifier{
-		game.BonusIf("bono de persecución", 1, game.IsBehind(), game.RivalNotOn(game.Inside))},
-	OnUse: []game.MoveEffect{game.MoveToSide(game.Inside)},
-}
-
-var OutsideAttack = &game.Move{
-	Name: "Outside Attack", Category: game.Offensive, Type: game.Brute, Distance: 2.5, ChaseBonus: 1,
-	Description: "Te cuelas por fuera y tomas el exterior. Detrás y con el exterior libre: +1 m.",
-	Cost:        game.Resources{Tires: 15},
-	Modifiers: []game.MovementModifier{
-		game.BonusIf("bono de persecución", 1, game.IsBehind(), game.RivalNotOn(game.Outside))},
-	OnUse: []game.MoveEffect{game.MoveToSide(game.Outside)},
-}
-
 var WallRide = &game.Move{
 	Name: "Wall Ride", Category: game.Offensive, Type: game.Brute, Distance: 4,
 	Description: "Usas la pared o el guardarraíl como apoyo. Solo con guardarraíl.",
@@ -186,6 +168,9 @@ var BlindAttack = &game.Move{
 	Requires:    []game.MovementCondition{game.IsBehind(), game.IsClose()},
 	Pierces:     []game.BattleCategory{game.Defensive, game.Technical},
 	Modifiers:   []game.MovementModifier{game.ScaleIf("contra defensivo", 0.5, rivalDefends)},
+	OnUse: []game.MoveEffect{
+		game.Conceal("el rival no te ve 3 turnos (mientras vayas detrás)", 3),
+	},
 }
 
 var PowerOversteer = &game.Move{
@@ -221,35 +206,94 @@ var SteadyLine = &game.Move{
 	Cost:        game.Resources{Tires: 5},
 }
 
-// =============== EXIT (gastan neumáticos) ===============
+var InsideAttack = &game.Move{
+	Name: "Inside Attack", Category: game.Offensive, Type: game.Brute, Distance: 3.5,
+	ChaseBonus: 1, ChaseWhen: []game.MovementCondition{game.IsBehind(), game.RivalNotOn(game.Inside)},
+	Description: "Te cuelas por dentro y tomas el interior. Detrás y con el interior libre: +1 m.",
+	Cost:        game.Resources{Tires: 15},
+	OnUse:       []game.MoveEffect{game.MoveToSide(game.Inside)},
+}
 
-var NormalExit = &game.Move{
-	Name: "Salida Normal", Category: game.Defensive, Distance: 2.5,
+var OutsideAttack = &game.Move{
+	Name: "Outside Attack", Category: game.Offensive, Type: game.Brute, Distance: 2.5,
+	ChaseBonus: 1, ChaseWhen: []game.MovementCondition{game.IsBehind(), game.RivalNotOn(game.Outside)},
+	Description: "Te cuelas por fuera y tomas el exterior. Detrás y con el exterior libre: +1 m.",
+	Cost:        game.Resources{Tires: 15},
+	OnUse:       []game.MoveEffect{game.MoveToSide(game.Outside)},
+}
+
+// =============== EXIT ===============
+
+var CleanExit = &game.Move{
+	Name: "Clean Exit", Category: game.Defensive, Type: game.Smooth, Distance: 1,
 	Description: "Salida limpia que cuida los neumáticos.",
 	Cost:        game.Resources{Tires: -5},
 }
 
-var LaneChange = &game.Move{
-	Name: "Cambio de Carril", Category: game.Technical, Distance: 3,
-	Description: "Cambias de carril al salir. (aún no cambia el carril)",
+var LaneSwitch = &game.Move{
+	Name: "Lane Switch", Category: game.Technical, Type: game.Smooth, Distance: 2,
+	Description: "Cambias de carril al salir. Solo si el otro carril está libre.",
 	Cost:        game.Resources{Tires: 10},
+	Requires:    []game.MovementCondition{game.OtherLaneFree()},
+	OnUse:       []game.MoveEffect{game.FlipLane()},
 }
 
 var StrongExit = &game.Move{
-	Name: "Salida Fuerte", Category: game.Offensive, Distance: 5,
+	Name: "Strong Exit", Category: game.Offensive, Type: game.Brute, Distance: 3,
 	Description: "Aceleras a fondo desde el vértice.",
 	Cost:        game.Resources{Tires: 25},
 }
 
 var ProgressiveAccel = &game.Move{
-	Name: "Acel. Progresiva", Category: game.Technical, Distance: 2,
-	Description: "Aceleras con suavidad y recuperas neumáticos.",
-	Cost:        game.Resources{Tires: -8},
+	Name: "Progressive Accel", Category: game.Technical, Type: game.Smooth, Distance: 1,
+	Description: "Aceleras con suavidad y recuperas frenos.",
+	Cost:        game.Resources{Brakes: -5},
 }
 
 var Slipstream = &game.Move{
-	Name: "Rebufo", Category: game.Offensive, Distance: 2.5,
+	Name: "Slipstream", Category: game.Offensive, Type: game.Smooth, Distance: 1.5,
 	Description: "Te metes en la estela del rival. Solo detrás, a 3-5 m.",
 	Cost:        game.Resources{Tires: 5},
 	Requires:    []game.MovementCondition{game.IsBehind(), game.GapBetween(3, 5)},
+}
+
+var ShortShift = &game.Move{
+	Name: "Short Shift", Category: game.Technical, Type: game.Savage, Distance: 0.5,
+	Description: "Cambias pronto de marcha y estabilizas el coche. Tu próxima Entrada cuesta 10 frenos menos.",
+	Cost:        game.Resources{Tires: -5},
+	OnUse: []game.MoveEffect{
+		game.NextMove("próxima Entrada: -10 frenos", game.Entry, nil, 0, game.Resources{Brakes: -10}),
+	},
+}
+
+var TorquePull = &game.Move{
+	Name: "Torque Pull", Category: game.Technical, Type: game.Savage, Distance: 1.5,
+	Description: "Solo FWD. Si en Curva usaste un Defensive o Technical, +1 m.",
+	Cost:        game.Resources{Tires: 10},
+	Requires:    []game.MovementCondition{game.DriveIn(game.FWD)},
+	Modifiers: []game.MovementModifier{
+		game.BonusIf("combo con la Curva", 1, game.UsedLast(game.Apex, func(m *game.Move) bool {
+			return m.Category == game.Defensive || m.Category == game.Technical
+		}))},
+}
+
+var CatapultLaunch = &game.Move{
+	Name: "Catapult Launch", Category: game.Offensive, Type: game.Savage, Distance: 1.5,
+	Description: "Solo AWD. Tras una horquilla, cuesta solo 5 neumáticos.",
+	Cost:        game.Resources{Tires: 10},
+	Requires:    []game.MovementCondition{game.DriveIn(game.AWD)},
+	CostIf: []game.CostRule{{
+		Label: "horquilla: -5 neumáticos",
+		When:  []game.MovementCondition{game.SectionHas(game.Hairpin)},
+		Delta: game.Resources{Tires: -5},
+	}},
+}
+
+var BreakTheTow = &game.Move{
+	Name: "Break the Tow", Category: game.Defensive, Type: game.Sly, Distance: 1.5,
+	Description: "Le quitas el aire limpio al rival: anula su Slipstream. Solo líder.",
+	Cost:        game.Resources{Tires: 5},
+	Requires:    []game.MovementCondition{game.IsLeading()},
+	Nullifies: []game.MovementCondition{
+		game.RivalMoveIs("Rival usa Slipstream", func(m *game.Move) bool { return m == Slipstream })},
 }

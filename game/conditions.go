@@ -107,3 +107,25 @@ func allMet(conds []MovementCondition, c MovementContext) bool {
 	}
 	return true
 }
+
+// UsedLast: el último movimiento que usaste en la fase p cumple pred
+func UsedLast(p Phase, pred func(*Move) bool) MovementCondition {
+	return MovementCondition{Label: "Sin combo previo", Check: func(c MovementContext) bool {
+		m := c.Me.Last[p]
+		return m != nil && pred(m)
+	}}
+}
+
+// OtherLaneFree: el otro carril no lo ocupa el rival
+func OtherLaneFree() MovementCondition {
+	return MovementCondition{Label: "Carril ocupado", Check: func(c MovementContext) bool {
+		return c.Rival.Lane == c.Me.Lane
+	}}
+}
+
+func (c MovementContext) Flip() MovementContext {
+	return MovementContext{Section: c.Section, Weather: c.Weather, Gap: -c.Gap,
+		Me: c.Rival, Rival: c.Me, Rule: c.Rule,
+		MyMove: c.RivalMove, RivalMove: c.MyMove,
+		Blinded: false}
+}

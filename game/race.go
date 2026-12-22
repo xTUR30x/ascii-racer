@@ -14,9 +14,18 @@ func (r *Race) draw(banner, status string, offset int, cards []MoveCard) {
 
 // settle: cierra la fase. Descarta buffs gastados y aplica los efectos de los movimientos usados.
 func (r *Race) settle(p Phase, res DuelResult, pm, rm *Move) {
+	for s, m := range map[*CarState]*Move{r.Player: pm, r.Rival: rm} {
+		if s.Last == nil {
+			s.Last = map[Phase]*Move{}
+		}
+		s.Last[p] = m
+	}
 	for _, s := range []*CarState{r.Player, r.Rival} {
 		s.dropBuffs(p)
 		s.tickLocks(p)
+		if s.Concealed > 0 {
+			s.Concealed--
+		}
 	}
 	r.useEffects("Tú", pm, res.PCtx, res.PAnnulled)
 	r.useEffects("Rival", rm, res.RCtx, res.RAnnulled)
@@ -50,7 +59,11 @@ func (r *Race) aiMove(p Phase) *Move {
 	if len(ok) == 0 {
 		return fallback(p)
 	}
-	return r.ai().Pick(ok)
+	profile := r.ai()
+	if r.rivalBlinded() {
+		profile = AIRandom
+	}
+	return profile.Pick(ok)
 }
 
 // animateGap mueve los coches suavemente de un gap a otro
@@ -99,10 +112,10 @@ func (r *Race) RunPhase(p Phase) {
 	switch res.Winner {
 	case 1:
 		banner = Green + fmt.Sprintf("¡Ganas %.1f m!", res.Meters) + Reset
-		r.AddLog(Green + fmt.Sprintf("  Ganas %.1f m. Gap: %+.1f m", res.Meters, r.Gap) + Reset)
+		r.AddLog(Green + fmt.Sprintf("  Ganas %.1f m. Gap: %s", res.Meters, r.gapText()) + Reset)
 	case 2:
 		banner = Red + fmt.Sprintf("Pierdes %.1f m", res.Meters) + Reset
-		r.AddLog(Red + fmt.Sprintf("  Pierdes %.1f m. Gap: %+.1f m", res.Meters, r.Gap) + Reset)
+		r.AddLog(Red + fmt.Sprintf("  Pierdes %.1f m. Gap: %s", res.Meters, r.gapText()) + Reset)
 	default:
 		banner = Yellow + "Empate: nadie gana metros" + Reset
 		r.AddLog(Yellow + "  Empate: misma categoría, nadie gana metros" + Reset)

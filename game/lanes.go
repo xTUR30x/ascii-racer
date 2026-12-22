@@ -22,6 +22,9 @@ func InsideLane(s *Section) (Lane, bool) {
 // CarXs calcula las columnas de cada coche a partir del Gap
 func (r *Race) CarXs() (px, rx int) {
 	const leadX = 30
+	if r.playerBlinded() {
+		return leadX, leadX
+	}
 	trail := leadX - int(math.Abs(r.Gap)*ColsPerMeter)
 	if trail < 0 {
 		trail = 0

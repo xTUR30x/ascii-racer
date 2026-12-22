@@ -18,6 +18,7 @@ var WeatherRules = game.WeatherTable{
 			HandbrakeDrift: 1.20, // derrapar con agua es más fácil
 		},
 		TiresMult: 1.25,
+		ByType:    map[game.MoveType]float64{game.Savage: 1.10, game.Smooth: 1.10},
 	},
 	game.Windy: {
 		Description: "Viento: Técnicos -10%, el Rebufo casi no funciona",

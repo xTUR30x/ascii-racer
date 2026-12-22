@@ -82,8 +82,9 @@ var HiddenArt = []string{
 
 var StartStraight = &game.Section{
 	Name: SecStart, Dir: game.DirStraight, Length: 300,
-	Affinity: affinity(1.0, 1.0, 1.0),
-	Art:      straightArt,
+	Affinity:     affinity(1.0, 1.0, 1.0),
+	TypeAffinity: map[game.MoveType]float64{game.Smooth: 1.15, game.Brute: 0.90},
+	Art:          straightArt,
 }
 
 var FastCorner = &game.Section{
